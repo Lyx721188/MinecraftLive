@@ -156,7 +156,7 @@ public final class ViewerWorldBootstrapper {
         lastAttemptMs = 0L;
 
         if (minecraft != null && minecraft.level != null) {
-            minecraft.disconnect(new TitleScreen());
+            minecraft.disconnect(new TitleScreen(), false);
         }
         tickCleanup(minecraft);
     }

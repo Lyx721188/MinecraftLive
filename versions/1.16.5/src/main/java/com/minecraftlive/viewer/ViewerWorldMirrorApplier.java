@@ -694,7 +694,11 @@ public final class ViewerWorldMirrorApplier {
         entity.setSwimming((flags & EntitySync.FLAG_SWIMMING) != 0);
         entity.setGlowing((flags & EntitySync.FLAG_GLOWING) != 0);
         entity.setInvisible((flags & EntitySync.FLAG_INVISIBLE) != 0);
-        entity.setSharedFlag(0, (flags & EntitySync.FLAG_ON_FIRE) != 0);
+        if ((flags & EntitySync.FLAG_ON_FIRE) != 0) {
+            entity.setRemainingFireTicks(40);
+        } else {
+            entity.clearFire();
+        }
 
         Pose[] poses = Pose.values();
         int poseOrd = diff.getPoseOrdinal();
@@ -723,7 +727,7 @@ public final class ViewerWorldMirrorApplier {
 
         if (entity instanceof ItemEntity && diff.getCarriedItemKey() != null && !diff.getCarriedItemKey().trim().isEmpty()) {
             ItemEntity itemEntity = (ItemEntity) entity;
-            itemEntity.setExtendedCall();
+            itemEntity.setExtendedLifetime();
             ItemStack itemStack = createDisplayStack(diff.getCarriedItemKey(), false);
             if (!itemStack.isEmpty()) {
                 itemEntity.setItem(itemStack);

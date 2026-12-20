@@ -1,9 +1,12 @@
 package com.minecraftlive.viewer;
 
+import com.mojang.serialization.Lifecycle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldOpenFlows;
 import net.minecraft.core.Holder;
+import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.WritableRegistry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Difficulty;
@@ -106,11 +109,11 @@ public final class ViewerWorldBootstrapper {
                         FlatLevelSource netherGen = voidFlatGenerator(biomeLookup.getOrThrow(Biomes.NETHER_WASTES));
                         FlatLevelSource endGen = voidFlatGenerator(biomeLookup.getOrThrow(Biomes.THE_END));
 
-                        return new WorldDimensions(Map.of(
-                                LevelStem.OVERWORLD, new LevelStem(overworldType, overworldGen),
-                                LevelStem.NETHER, new LevelStem(netherType, netherGen),
-                                LevelStem.END, new LevelStem(endType, endGen)
-                        ));
+                        WritableRegistry<LevelStem> stems = new MappedRegistry<>(Registries.LEVEL_STEM, Lifecycle.experimental());
+                        stems.register(LevelStem.OVERWORLD, new LevelStem(overworldType, overworldGen), Lifecycle.stable());
+                        stems.register(LevelStem.NETHER, new LevelStem(netherType, netherGen), Lifecycle.stable());
+                        stems.register(LevelStem.END, new LevelStem(endType, endGen), Lifecycle.stable());
+                        return new WorldDimensions(stems);
                     }
             );
             lastError = null;
@@ -170,7 +173,7 @@ public final class ViewerWorldBootstrapper {
         lastDeleteAttemptMs = now;
 
         try {
-            Path levelPath = minecraft.getLevelSource().getLevelPath(pendingDeleteLevelId);
+            Path levelPath = minecraft.getLevelSource().getBaseDir().resolve(pendingDeleteLevelId);
             if (Files.notExists(levelPath)) {
                 pendingDeleteLevelId = null;
                 return;

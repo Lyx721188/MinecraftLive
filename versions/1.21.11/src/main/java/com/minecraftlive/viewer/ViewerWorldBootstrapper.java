@@ -8,7 +8,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.flag.FeatureFlags;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -17,6 +16,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.dimension.LevelStem;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import net.minecraft.world.level.levelgen.WorldOptions;
@@ -134,15 +134,15 @@ public final class ViewerWorldBootstrapper {
 
     private static GameRules createPassiveMirrorGameRules() {
         GameRules rules = new GameRules(FeatureFlags.DEFAULT_FLAGS);
-        rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
-        rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
-        rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
-        rules.getRule(GameRules.RULE_DOFIRETICK).set(false, null);
-        rules.getRule(GameRules.RULE_MOBGRIEFING).set(false, null);
-        rules.getRule(GameRules.RULE_DO_PATROL_SPAWNING).set(false, null);
-        rules.getRule(GameRules.RULE_DO_TRADER_SPAWNING).set(false, null);
-        rules.getRule(GameRules.RULE_DO_VINES_SPREAD).set(false, null);
-        rules.getRule(GameRules.RULE_RANDOMTICKING).set(0, null);
+        rules.set(GameRules.SPAWN_MOBS, false, null);
+        rules.set(GameRules.ADVANCE_TIME, false, null);
+        rules.set(GameRules.ADVANCE_WEATHER, false, null);
+        rules.set(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, 0, null);
+        rules.set(GameRules.MOB_GRIEFING, false, null);
+        rules.set(GameRules.SPAWN_PATROLS, false, null);
+        rules.set(GameRules.SPAWN_WANDERING_TRADERS, false, null);
+        rules.set(GameRules.SPREAD_VINES, false, null);
+        rules.set(GameRules.RANDOM_TICK_SPEED, 0, null);
         return rules;
     }
 
@@ -156,7 +156,7 @@ public final class ViewerWorldBootstrapper {
         lastAttemptMs = 0L;
 
         if (minecraft != null && minecraft.level != null) {
-            minecraft.disconnect(new TitleScreen());
+            minecraft.disconnect(new TitleScreen(), false);
         }
         tickCleanup(minecraft);
     }

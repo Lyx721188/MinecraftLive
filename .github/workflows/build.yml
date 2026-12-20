@@ -188,7 +188,11 @@ jobs:
               net.minecraft.world.entity.item.ItemEntity \
               net.minecraft.server.level.ServerPlayer \
               net.minecraft.server.level.ServerLevel \
+              net.minecraft.world.level.dimension.LevelStem \
+              net.minecraft.world.level.levelgen.WorldDimensions \
+              net.minecraft.core.MappedRegistry \
               net.minecraft.world.level.GameRules \
+              net.minecraft.world.level.GameRules\$IntegerValue \
               net.minecraft.world.level.gamerules.GameRules \
               net.minecraft.world.level.block.entity.BlockEntity \
               net.minecraft.world.level.storage.TagValueInput \
@@ -224,7 +228,7 @@ jobs:
           expected_compat = "${{ matrix.mixin_compat }}"
 
           candidates = [
-              p for p in sorted(glob.glob(f'versions/{mc}/build/libs/minecraftlive-*-mc{mc}.jar'))
+              p for p in sorted(glob.glob(f'versions/{mc}/build/libs/minecraftlive-*+mc{mc}.jar'))
               if not p.endswith('-sources.jar') and '-dev' not in os.path.basename(p)
           ]
           assert len(candidates) == 1, f"Expected 1 mod jar for {mc}, found {candidates}"
@@ -287,7 +291,7 @@ jobs:
         with:
           name: mod-mc${{ matrix.mc }}
           path: |
-            versions/${{ matrix.mc }}/build/libs/minecraftlive-*-mc${{ matrix.mc }}.jar
+            versions/${{ matrix.mc }}/build/libs/minecraftlive-*+mc${{ matrix.mc }}.jar
             !versions/${{ matrix.mc }}/build/libs/*-sources.jar
             !versions/${{ matrix.mc }}/build/libs/*-dev*.jar
           if-no-files-found: error

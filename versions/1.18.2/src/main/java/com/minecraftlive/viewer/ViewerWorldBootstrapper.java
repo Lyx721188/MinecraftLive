@@ -88,7 +88,7 @@ public final class ViewerWorldBootstrapper {
                     createPassiveMirrorGameRules(),
                     DataPackConfig.DEFAULT
             );
-            RegistryAccess.Frozen registryAccess = RegistryAccess.builtinCopy();
+            RegistryAccess.Writable registryAccess = RegistryAccess.builtinCopy();
             Registry<DimensionType> dimRegistry = registryAccess.registryOrThrow(Registry.DIMENSION_TYPE_REGISTRY);
             Registry<Biome> biomeRegistry = registryAccess.registryOrThrow(Registry.BIOME_REGISTRY);
             Registry<StructureSet> structureRegistry = registryAccess.registryOrThrow(Registry.STRUCTURE_SET_REGISTRY);
@@ -135,7 +135,6 @@ public final class ViewerWorldBootstrapper {
         rules.getRule(GameRules.RULE_MOBGRIEFING).set(false, null);
         rules.getRule(GameRules.RULE_DO_PATROL_SPAWNING).set(false, null);
         rules.getRule(GameRules.RULE_DO_TRADER_SPAWNING).set(false, null);
-        rules.getRule(GameRules.RULE_DO_VINES_SPREAD).set(false, null);
         rules.getRule(GameRules.RULE_RANDOMTICKING).set(0, null);
         return rules;
     }

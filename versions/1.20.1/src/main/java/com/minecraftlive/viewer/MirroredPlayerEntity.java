@@ -51,7 +51,7 @@ public final class MirroredPlayerEntity extends RemotePlayer {
     }
 
     private void loadSkin(GameProfile profile) {
-        if (!hasSkinTexture && profile.getProperties().isEmpty()) {
+        if (!hasAppliedSkinTexture && profile.getProperties().isEmpty()) {
             return;
         }
         Minecraft.getInstance().getSkinManager().registerSkins(profile, (type, location, texture) -> {

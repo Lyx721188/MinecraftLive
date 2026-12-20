@@ -34,7 +34,7 @@ public final class MirroredPlayerEntity extends RemotePlayer {
     public MirroredPlayerEntity(ClientLevel level, GameProfile profile, boolean hasSkinTexture) {
         super(level, profile);
         this.hasAppliedSkinTexture = hasSkinTexture;
-        this.skinSupplier = Minecraft.getInstance().getSkinManager().lookupInsecure(profile);
+        this.skinSupplier = Minecraft.getInstance().getSkinManager().createLookup(profile, false);
         this.setNoGravity(true);
         this.setInvulnerable(true);
         this.setSilent(true);
@@ -46,7 +46,7 @@ public final class MirroredPlayerEntity extends RemotePlayer {
     }
 
     public void updateProfileSkin(GameProfile profile, boolean hasSkinTexture) {
-        this.skinSupplier = Minecraft.getInstance().getSkinManager().lookupInsecure(profile);
+        this.skinSupplier = Minecraft.getInstance().getSkinManager().createLookup(profile, false);
         this.hasAppliedSkinTexture = hasSkinTexture;
     }
 

@@ -489,14 +489,13 @@ public final class ViewerWorldMirrorApplier {
         }
         byte[] indices = data.getBiomeIndices();
         int baseQx = chunkX << 2;
-        int baseQy = sectionY << 2;
         int baseQz = chunkZ << 2;
         section.fillBiomesFromNoise((qx, qy, qz, sampler) -> {
             if (resolvedPalette.size() == 1 || indices.length != ChunkSectionCodec.BIOME_QUART_COUNT) {
                 return resolvedPalette.get(0);
             }
             int lx = (qx - baseQx) & 3;
-            int ly = (qy - baseQy) & 3;
+            int ly = qy & 3;
             int lz = (qz - baseQz) & 3;
             int linear = (ly << 4) | (lz << 2) | lx;
             int idx = indices[linear] & 0xFF;
@@ -504,7 +503,7 @@ public final class ViewerWorldMirrorApplier {
                 return resolvedPalette.get(0);
             }
             return resolvedPalette.get(idx);
-        }, null, baseQx, baseQy, baseQz);
+        }, null, baseQx, baseQz);
     }
 
     private void clearChunkToAir(ServerLevel level, long chunkPos) {

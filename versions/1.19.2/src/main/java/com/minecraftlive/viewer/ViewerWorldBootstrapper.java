@@ -138,7 +138,6 @@ public final class ViewerWorldBootstrapper {
         rules.getRule(GameRules.RULE_MOBGRIEFING).set(false, null);
         rules.getRule(GameRules.RULE_DO_PATROL_SPAWNING).set(false, null);
         rules.getRule(GameRules.RULE_DO_TRADER_SPAWNING).set(false, null);
-        rules.getRule(GameRules.RULE_DO_VINES_SPREAD).set(false, null);
         rules.getRule(GameRules.RULE_RANDOMTICKING).set(0, null);
         return rules;
     }
@@ -169,7 +168,7 @@ public final class ViewerWorldBootstrapper {
         lastDeleteAttemptMs = now;
 
         try {
-            Path levelPath = minecraft.getLevelSource().getLevelPath(pendingDeleteLevelId);
+            Path levelPath = minecraft.getLevelSource().getBaseDir().resolve(pendingDeleteLevelId);
             if (Files.notExists(levelPath)) {
                 pendingDeleteLevelId = null;
                 return;

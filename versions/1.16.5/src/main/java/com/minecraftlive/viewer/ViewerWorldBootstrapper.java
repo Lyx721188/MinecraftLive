@@ -134,7 +134,6 @@ public final class ViewerWorldBootstrapper {
         rules.getRule(GameRules.RULE_MOBGRIEFING).set(false, null);
         rules.getRule(GameRules.RULE_DO_PATROL_SPAWNING).set(false, null);
         rules.getRule(GameRules.RULE_DO_TRADER_SPAWNING).set(false, null);
-        rules.getRule(GameRules.RULE_RANDOMTICKING).set(0, null);
         return rules;
     }
 

@@ -1,0 +1,327 @@
+name: Build Multi-Version MinecraftLive
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  core-and-relay:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Test core & client-core and build standalone relay JAR
+        run: ./gradlew :core:test :client-core:test :core:relayJar -PcoreOnly=true --console=plain
+
+      - name: Verify i18n key parity, Java 8 bytecode target, and relay smoke test
+        run: |
+          python3 - <<'PY'
+          import glob, json, struct, subprocess, time, zipfile
+
+          with open('common-resources/assets/minecraftlive/lang/en_us.json', encoding='utf-8') as f:
+              en = json.load(f)
+          with open('common-resources/assets/minecraftlive/lang/zh_cn.json', encoding='utf-8') as f:
+              zh = json.load(f)
+          assert set(en.keys()) == set(zh.keys()), (
+              f"i18n mismatch: en-zh={set(en)-set(zh)}, zh-en={set(zh)-set(en)}"
+          )
+          print(f"i18n keys verified: {len(en)} matching keys in en_us and zh_cn")
+
+          relay_jars = sorted(glob.glob('core/build/libs/minecraftlive-relay-*.jar'))
+          assert len(relay_jars) == 1, f"Expected 1 relay jar, found {relay_jars}"
+          relay_jar = relay_jars[0]
+
+          max_major = 0
+          checked = 0
+          with zipfile.ZipFile(relay_jar) as zf:
+              for name in zf.namelist():
+                  if name.startswith('com/minecraftlive/') and name.endswith('.class'):
+                      data = zf.read(name)
+                      _, major = struct.unpack('>HH', data[4:8])
+                      max_major = max(max_major, major)
+                      checked += 1
+          assert checked > 0 and max_major <= 52, f"Invalid relay bytecode major {max_major} (checked {checked})"
+          print(f"Relay JAR bytecode verified: {checked} classes, max major={max_major} (<=52 Java 8)")
+
+          help_out = subprocess.check_output(['java', '-jar', relay_jar, '--help'], text=True)
+          print(help_out.strip())
+
+          proc = subprocess.Popen(
+              ['java', '-jar', relay_jar, '--bind', '127.0.0.1', '--port', '25999', '--host-token', 'smoke-token'],
+              stdout=subprocess.PIPE,
+              stderr=subprocess.STDOUT,
+              text=True,
+          )
+          time.sleep(2.5)
+          poll = proc.poll()
+          proc.terminate()
+          try:
+              out, _ = proc.communicate(timeout=5)
+          except subprocess.TimeoutExpired:
+              proc.kill()
+              out, _ = proc.communicate()
+          print("Relay smoke output:\n" + out)
+          assert poll is None, f"Relay exited prematurely with code {poll}"
+          PY
+
+      - name: Upload standalone relay JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: relay-jar
+          path: core/build/libs/minecraftlive-relay-*.jar
+          if-no-files-found: error
+
+  build-mod:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mc: '1.16.5'
+            max_major: 52
+            mixin_compat: 'JAVA_8'
+          - mc: '1.18.2'
+            max_major: 61
+            mixin_compat: 'JAVA_17'
+          - mc: '1.19.2'
+            max_major: 61
+            mixin_compat: 'JAVA_17'
+          - mc: '1.20.1'
+            max_major: 61
+            mixin_compat: 'JAVA_17'
+          - mc: '1.21.1'
+            max_major: 65
+            mixin_compat: 'JAVA_21'
+          - mc: '1.21.4'
+            max_major: 65
+            mixin_compat: 'JAVA_21'
+          - mc: '1.21.8'
+            max_major: 65
+            mixin_compat: 'JAVA_21'
+          - mc: '1.21.11'
+            max_major: 65
+            mixin_compat: 'JAVA_21'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Build and remap MC ${{ matrix.mc }}
+        run: ./gradlew ":versions:${{ matrix.mc }}:build" "-PtargetVersion=${{ matrix.mc }}" --console=plain
+
+      - name: Dump remapped MC/FAPI/ModMenu diagnostics on failure
+        if: failure()
+        run: |
+          echo "=== Loom Cache JARs for MC ${{ matrix.mc }} ==="
+          mc_jar=$(find .gradle/loom-cache ~/.gradle/caches/fabric-loom -name "minecraft-merged-*.jar" ! -name "*-sources.jar" 2>/dev/null | head -n 1 || true)
+          fapi_jars=$(find .gradle/loom-cache/remapped_mods -name "*.jar" ! -name "*-sources.jar" 2>/dev/null | grep -E "fabric-(rendering|screen|key-binding)" | tr '\n' ':' || true)
+          modmenu_jar=$(find .gradle/loom-cache/remapped_mods -name "modmenu-*.jar" ! -name "*-sources.jar" 2>/dev/null | head -n 1 || true)
+          authlib_jar=$(find ~/.gradle/caches -name "authlib-*.jar" 2>/dev/null | head -n 1 || true)
+          echo "mc_jar=$mc_jar"
+          echo "modmenu_jar=$modmenu_jar"
+          echo "authlib_jar=$authlib_jar"
+          cp_str="${mc_jar}:${fapi_jars}${modmenu_jar}:${authlib_jar}"
+          if [ -n "$mc_jar" ]; then
+            for cls in \
+              net.minecraft.SharedConstants \
+              net.minecraft.WorldVersion \
+              net.minecraft.resources.Identifier \
+              net.minecraft.resources.ResourceLocation \
+              net.minecraft.resources.ResourceKey \
+              net.minecraft.client.Minecraft \
+              net.minecraft.client.KeyMapping \
+              net.minecraft.client.KeyMapping\$Category \
+              net.minecraft.client.gui.screens.Screen \
+              net.minecraft.client.gui.GuiGraphics \
+              net.minecraft.client.gui.GuiComponent \
+              net.minecraft.client.gui.components.Button \
+              net.minecraft.client.gui.screens.worldselection.WorldOpenFlows \
+              net.minecraft.client.input.KeyEvent \
+              net.minecraft.client.input.MouseButtonEvent \
+              net.minecraft.client.multiplayer.ClientLevel \
+              net.minecraft.client.multiplayer.ClientChunkCache \
+              net.minecraft.client.multiplayer.ClientPacketListener \
+              net.minecraft.client.player.AbstractClientPlayer \
+              net.minecraft.client.player.RemotePlayer \
+              net.minecraft.client.resources.SkinManager \
+              net.minecraft.client.resources.PlayerSkin \
+              net.minecraft.world.entity.player.PlayerSkin \
+              net.minecraft.world.entity.Entity \
+              net.minecraft.world.entity.EntityType \
+              net.minecraft.world.entity.item.ItemEntity \
+              net.minecraft.server.level.ServerPlayer \
+              net.minecraft.server.level.ServerLevel \
+              net.minecraft.world.level.GameRules \
+              net.minecraft.world.level.gamerules.GameRules \
+              net.minecraft.world.level.block.entity.BlockEntity \
+              net.minecraft.world.level.storage.TagValueInput \
+              net.minecraft.world.level.chunk.LevelChunk \
+              net.minecraft.world.level.chunk.LevelChunkSection \
+              net.minecraft.world.level.chunk.ChunkBiomeContainer \
+              net.minecraft.world.level.levelgen.FlatLevelSource \
+              net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings \
+              net.minecraft.network.protocol.game.ClientboundLevelChunkPacket \
+              net.minecraft.network.protocol.game.ClientboundLightUpdatePacket \
+              net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket \
+              net.minecraft.network.protocol.game.ClientboundSoundPacket \
+              net.minecraft.network.protocol.game.ClientboundSoundEntityPacket \
+              net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket \
+              com.mojang.authlib.GameProfile \
+              com.mojang.authlib.properties.PropertyMap \
+              com.mojang.authlib.properties.Property \
+              com.terraformersmc.modmenu.api.ModMenuApi \
+              net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback \
+              net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry
+            do
+              javap -cp "$cp_str" "$cls" 2>/dev/null || true
+            done
+          fi
+
+      - name: Verify remapped mod JAR, Mixins, and bytecode compatibility
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, struct, subprocess, tempfile, zipfile
+
+          mc = "${{ matrix.mc }}"
+          max_allowed = int("${{ matrix.max_major }}")
+          expected_compat = "${{ matrix.mixin_compat }}"
+
+          candidates = [
+              p for p in sorted(glob.glob(f'versions/{mc}/build/libs/minecraftlive-*-mc{mc}.jar'))
+              if not p.endswith('-sources.jar') and '-dev' not in os.path.basename(p)
+          ]
+          assert len(candidates) == 1, f"Expected 1 mod jar for {mc}, found {candidates}"
+          jar_path = candidates[0]
+          print(f"Inspecting {jar_path}")
+
+          max_major = 0
+          class_count = 0
+          with zipfile.ZipFile(jar_path) as zf:
+              names = set(zf.namelist())
+              for req in [
+                  'fabric.mod.json',
+                  'minecraftlive.mixins.json',
+                  'assets/minecraftlive/lang/en_us.json',
+                  'assets/minecraftlive/lang/zh_cn.json',
+                  'assets/minecraftlive/icon.png',
+              ]:
+                  assert req in names, f"Missing required entry {req} in {jar_path}"
+
+              mod_meta = json.loads(zf.read('fabric.mod.json').decode('utf-8'))
+              assert mod_meta['version'].endswith(f'+mc{mc}'), f"Unexpected version {mod_meta['version']}"
+              assert mod_meta['license'] == 'MIT', f"Unexpected license {mod_meta['license']}"
+
+              mixin_meta = json.loads(zf.read('minecraftlive.mixins.json').decode('utf-8'))
+              assert mixin_meta['compatibilityLevel'] == expected_compat, (
+                  f"Expected mixin compat {expected_compat}, got {mixin_meta['compatibilityLevel']}"
+              )
+
+              for n in names:
+                  if n.startswith('com/minecraftlive/') and n.endswith('.class'):
+                      data = zf.read(n)
+                      _, major = struct.unpack('>HH', data[4:8])
+                      max_major = max(max_major, major)
+                      class_count += 1
+
+              assert class_count > 0 and max_major <= max_allowed, (
+                  f"Bytecode major {max_major} exceeds limit {max_allowed} (classes={class_count})"
+              )
+              print(f"Verified {class_count} classes, max bytecode major={max_major} (<= {max_allowed}), mod={mod_meta['version']}")
+
+              with tempfile.TemporaryDirectory() as td:
+                  mixins = [
+                      'com/minecraftlive/mixin/ClientLevelMixin.class',
+                      'com/minecraftlive/mixin/ClientChunkCacheMixin.class',
+                      'com/minecraftlive/mixin/ClientPacketListenerMixin.class',
+                  ]
+                  for m in mixins:
+                      zf.extract(m, td)
+                  out = subprocess.check_output(
+                      ['javap', '-v'] + [os.path.join(td, m) for m in mixins],
+                      text=True,
+                  )
+                  for line in out.splitlines():
+                      if any(k in line for k in ('Classfile', 'major version', 'org/spongepowered/asm/mixin', 'class_', 'method_')):
+                          print(line)
+          PY
+
+      - name: Upload MC ${{ matrix.mc }} mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod-mc${{ matrix.mc }}
+          path: |
+            versions/${{ matrix.mc }}/build/libs/minecraftlive-*-mc${{ matrix.mc }}.jar
+            !versions/${{ matrix.mc }}/build/libs/*-sources.jar
+            !versions/${{ matrix.mc }}/build/libs/*-dev*.jar
+          if-no-files-found: error
+
+  bundle-dist:
+    needs: [core-and-relay, build-mod]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all built JARs
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Verify 9 release JARs and generate SHA256SUMS
+        run: |
+          ls -lh dist/
+          count=$(ls -1 dist/*.jar | wc -l)
+          echo "Total JAR count: $count"
+          test "$count" -eq 9
+          (cd dist && sha256sum *.jar > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload combined dist bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: minecraftlive-dist
+          path: dist/
+
+      - name: Create GitHub Release for version tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.jar dist/SHA256SUMS.txt \
+            --title "MinecraftLive $GITHUB_REF_NAME" \
+            --generate-notes

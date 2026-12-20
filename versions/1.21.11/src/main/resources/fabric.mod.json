@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "minecraftlive",
+  "version": "${version}",
+  "name": "MinecraftLive Spectator Share",
+  "description": "Real-time world, entity, sound, particle, and replay spectating mod for Minecraft 1.21.11 Fabric with standalone cloud relay support.",
+  "authors": [
+    "MinecraftLive Team"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Lyx721188/MinecraftLive",
+    "sources": "https://github.com/Lyx721188/MinecraftLive"
+  },
+  "license": "MIT",
+  "icon": "assets/minecraftlive/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.minecraftlive.MinecraftLiveMod"
+    ],
+    "client": [
+      "com.minecraftlive.MinecraftLiveClient"
+    ],
+    "modmenu": [
+      "com.minecraftlive.compat.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    "minecraftlive.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*",
+    "fabric-language-kotlin": ">=1.13.4+kotlin.2.2.0"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}

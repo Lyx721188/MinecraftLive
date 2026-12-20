@@ -1,0 +1,65 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap'
+	id 'maven-publish'
+}
+
+def mcVersion = '1.21.4'
+base {
+	archivesName = rootProject.archives_base_name
+}
+version = "${rootProject.mod_version}+mc${mcVersion}"
+
+loom {
+	mods {
+		"minecraftlive" {
+			sourceSet sourceSets.main
+		}
+	}
+}
+
+sourceSets {
+	main {
+		resources {
+			srcDir rootProject.file('common-resources')
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${mcVersion}"
+	mappings loom.officialMojangMappings()
+	modImplementation 'net.fabricmc:fabric-loader:0.16.10'
+	modImplementation 'net.fabricmc.fabric-api:fabric-api:0.119.4+1.21.4'
+	modImplementation "net.fabricmc:fabric-language-kotlin:${rootProject.fabric_kotlin_version}"
+	include "net.fabricmc:fabric-language-kotlin:${rootProject.fabric_kotlin_version}"
+	modCompileOnly 'com.terraformersmc:modmenu:13.0.4'
+
+	implementation project(':core')
+	implementation project(':client-core')
+}
+
+processResources {
+	inputs.property 'version', project.version
+	filesMatching('fabric.mod.json') {
+		expand 'version': inputs.properties.version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 21
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+	from(project(':core').sourceSets.main.output)
+	from(project(':client-core').sourceSets.main.output)
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_${project.base.archivesName.get()}" }
+	}
+}

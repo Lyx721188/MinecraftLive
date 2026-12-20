@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.minecraftlive.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientLevelMixin",
+    "ClientChunkCacheMixin",
+    "ClientPacketListenerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

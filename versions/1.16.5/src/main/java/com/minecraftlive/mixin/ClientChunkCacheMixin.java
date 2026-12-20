@@ -1,0 +1,40 @@
+package com.minecraftlive.mixin;
+
+import com.minecraftlive.MinecraftLiveClient;
+import com.minecraftlive.state.MinecraftLiveClientState;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.level.chunk.ChunkBiomeContainer;
+import net.minecraft.world.level.chunk.LevelChunk;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Mixin(ClientChunkCache.class)
+public abstract class ClientChunkCacheMixin {
+    @Inject(method = "replaceWithPacketData", at = @At("RETURN"))
+    private void minecraftlive$onChunkLoaded(
+            int x,
+            int z,
+            ChunkBiomeContainer biomes,
+            FriendlyByteBuf buffer,
+            CompoundTag heightmaps,
+            int availableSections,
+            boolean fullChunk,
+            CallbackInfoReturnable<LevelChunk> cir
+    ) {
+        if (cir.getReturnValue() != null && MinecraftLiveClientState.getInstance().hostSessionManager().isHosting()) {
+            MinecraftLiveClient.hostCollector().enqueueChunkLoaded(x, z);
+        }
+    }
+
+    @Inject(method = "drop", at = @At("TAIL"))
+    private void minecraftlive$onChunkUnloaded(int x, int z, CallbackInfo ci) {
+        if (MinecraftLiveClientState.getInstance().hostSessionManager().isHosting()) {
+            MinecraftLiveClient.hostCollector().enqueueChunkUnloaded(x, z);
+        }
+    }
+}

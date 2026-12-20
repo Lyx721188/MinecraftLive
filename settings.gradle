@@ -1,0 +1,33 @@
+pluginManagement {
+	repositories {
+		maven {
+			name = 'Fabric'
+			url = 'https://maven.fabricmc.net/'
+		}
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+rootProject.name = 'MinecraftLive'
+include(':core', ':client-core')
+
+def coreOnly = providers.gradleProperty('coreOnly').orNull == 'true'
+def targetVersion = providers.gradleProperty('targetVersion').orNull
+
+if (!coreOnly) {
+	if (targetVersion != null && !targetVersion.isBlank()) {
+		include(":versions:${targetVersion}")
+	} else {
+		include(
+			':versions:1.16.5',
+			':versions:1.18.2',
+			':versions:1.19.2',
+			':versions:1.20.1',
+			':versions:1.21.1',
+			':versions:1.21.4',
+			':versions:1.21.8',
+			':versions:1.21.11'
+		)
+	}
+}

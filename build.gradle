@@ -1,0 +1,64 @@
+plugins {
+	id 'base'
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+	id 'org.jetbrains.kotlin.jvm' version "${kotlin_version}" apply false
+}
+
+allprojects {
+	group = rootProject.maven_group
+	version = rootProject.mod_version
+
+	repositories {
+		mavenCentral()
+		maven {
+			name = 'Fabric'
+			url = 'https://maven.fabricmc.net/'
+		}
+		maven {
+			name = 'Terraformers'
+			url = 'https://maven.terraformersmc.com/releases/'
+		}
+	}
+
+	tasks.withType(JavaCompile).configureEach {
+		options.encoding = 'UTF-8'
+	}
+}
+
+def buildableSubprojects = subprojects.findAll {
+	it.path == ':core' || it.path == ':client-core' || it.path.startsWith(':versions:')
+}
+
+tasks.register('copyDistAll', Copy) {
+	def versionProjects = subprojects.findAll { it.path.startsWith(':versions:') }
+	dependsOn project(':core').tasks.named('relayJar')
+	from project(':core').tasks.named('relayJar')
+	versionProjects.each { vp ->
+		dependsOn vp.tasks.named('remapJar')
+		from vp.tasks.named('remapJar')
+	}
+	into layout.projectDirectory.dir('dist')
+}
+
+tasks.named('assemble') {
+	dependsOn 'copyDistAll'
+}
+
+tasks.register('test') {
+	group = 'verification'
+	description = 'Runs unit and integration tests for :core and :client-core.'
+	dependsOn project(':core').tasks.named('test'), project(':client-core').tasks.named('test')
+}
+
+tasks.named('check') {
+	dependsOn tasks.named('test')
+	buildableSubprojects.each { sp ->
+		dependsOn "${sp.path}:check"
+	}
+}
+
+tasks.named('clean') {
+	buildableSubprojects.each { sp ->
+		dependsOn "${sp.path}:clean"
+	}
+}
